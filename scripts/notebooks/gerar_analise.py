@@ -42,9 +42,9 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from hdb import config
-from hdb.banco import BancoSupabase
+from hdb.banco import abrir_banco
 
-db = BancoSupabase().cliente      # lê o config/.env pelo módulo hdb
+db = abrir_banco().cliente      # lê o config/.env pelo módulo hdb
 
 def ler_tudo(consulta, bloco=1000):
     """Executa a consulta em blocos de 1000 linhas e junta o resultado."""

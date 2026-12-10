@@ -1,21 +1,74 @@
 """Linha de comando: `python -m hdb <etapa> ...`
 
-As etapas gravam no banco (Supabase), então podem ser rodadas separadamente e por várias pessoas.
+As etapas gravam no banco (SQLite local ou Supabase; ver --banco), então podem ser rodadas separadamente e por várias pessoas.
 """
 import argparse
 import getpass
+import os
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 from hdb import config
-from hdb.banco import BancoSupabase
+from hdb.banco import MODOS_BANCO, abrir_banco
 from hdb.busca import SiteIndisponivel, coletar_ocorrencias, nova_sessao
 
 
 def _banco():
     try:
-        return BancoSupabase()
+        return abrir_banco()
     except RuntimeError as e:
         raise SystemExit(f"erro: {e}")
+
+
+def cmd_doctor(args):
+    from hdb import ambiente
+
+    itens = ambiente.diagnosticar()
+    print(ambiente.formatar(itens))
+    if ambiente.ha_erro(itens):
+        raise SystemExit(1)
+
+
+def caminho_demo():
+    """O banco de demonstração, na raiz do projeto."""
+    return config.RAIZ / "demo" / "hdb_demo.sqlite"
+
+
+def cmd_app(args):
+    """Abre a interface web (Streamlit) como subprocesso, com o ambiente herdado."""
+    import importlib.util
+
+    if importlib.util.find_spec("streamlit") is None:
+        print('erro: o pacote streamlit não está instalado; rode: pip install -e ".[app]"')
+        raise SystemExit(1)
+    env = dict(os.environ)
+    modo = args.banco_app or args.banco
+    if modo:
+        env["HDB_BANCO"] = modo
+    if args.demo:
+        demo = caminho_demo()
+        if not demo.exists():
+            print(f"erro: o banco de demonstração ainda não foi criado ({demo})")
+            raise SystemExit(1)
+        env["HDB_BANCO"], env["HDB_SQLITE"] = "local", str(demo)
+    entrada = Path(__file__).resolve().parent / "app" / "principal.py"
+    comando = [sys.executable, "-m", "streamlit", "run", str(entrada), "--server.port", str(args.porta),
+               "--browser.gatherUsageStats", "false"]
+    try:
+        codigo = subprocess.run(comando, env=env).returncode
+    except KeyboardInterrupt:
+        codigo = 0
+    if codigo:
+        raise SystemExit(codigo)
+
+
+def cmd_init(args):
+    from hdb import ambiente
+
+    print("\n".join(ambiente.inicializar()))
 
 
 def cmd_buscar(args):
@@ -35,6 +88,8 @@ def cmd_buscar(args):
 def cmd_capturar(args):
     from hdb.captura import capturar
 
+    if args.modo == "app":  # iniciado em segundo plano, pode ter herdado SIGINT ignorado; o app para a captura com ele
+        signal.signal(signal.SIGINT, signal.default_int_handler)
     bloqueado = capturar(_banco(), args.quem, bib=args.bib, termo=args.termo, max_paginas=args.max_paginas,
                          aleatorio=args.aleatorio, modo=args.modo, tamanho=args.tamanho, workers=args.workers,
                          guardar=args.guardar_imagens, segmentar=not args.sem_segmentar, equilibrar=args.equilibrar)
@@ -162,8 +217,51 @@ def _contagens(contagens):
     return ", ".join(f"{n} {status}" for status, n in sorted(contagens.items()))
 
 
+def _confirmar():
+    try:
+        return input("Continuar? [s/N] ").strip().lower() in ("s", "sim")
+    except EOFError:
+        return False
+
+
+def cmd_sync(args):
+    from hdb import sync
+
+    try:  # os dois bancos, qualquer que seja o HDB_BANCO
+        local, remoto = abrir_banco("local"), abrir_banco("supabase")
+    except (RuntimeError, ImportError) as e:
+        raise SystemExit(f"erro: {e}")
+    sincronizador = sync.Sincronizador(local, remoto)
+    try:
+        tabelas = sync.escolher_tabelas(args.tabelas)
+    except ValueError as e:
+        raise SystemExit(f"erro: {e}")
+    if args.acao == "status":
+        print(sync.formatar_status(sincronizador.status(tabelas)))
+        return
+    if args.acao == "enviar":
+        print("Atenção: o banco remoto (Supabase) é compartilhado; o que for enviado aparece para todas as pessoas.")
+    inicio = time.monotonic()
+    plano = sincronizador.executar(args.acao, tabelas, simular=True, tudo=args.tudo)
+    print(sync.formatar_resumo(plano, simulado=True))
+    if args.simular:
+        print("Simulação: nada foi gravado.")
+        return
+    if not any(c["criadas"] or c["atualizadas"] for c in plano.values()):
+        print("Nada a sincronizar.")
+        return
+    if not args.sim and not _confirmar():
+        print("Cancelado.")
+        return
+    print(sync.formatar_resumo(sincronizador.executar(args.acao, tabelas, tudo=args.tudo)))
+    print(f"Tempo: {time.monotonic() - inicio:.1f} s")
+
+
 def criar_parser():
     parser = argparse.ArgumentParser(prog="hdb", description=__doc__.splitlines()[0])
+    parser.add_argument("--banco", choices=MODOS_BANCO,
+                        help="banco usado no comando: local (SQLite), supabase ou ambos (padrão: HDB_BANCO do ambiente, "
+                             "ou local)")
     sub = parser.add_subparsers(dest="comando", required=True)
 
     p = sub.add_parser("buscar", help="registra no banco as páginas com ocorrência de um termo num acervo")
@@ -182,8 +280,8 @@ def criar_parser():
     p.add_argument("--aleatorio", action="store_true", help="sorteia as páginas em vez de seguir a ordem do acervo")
     p.add_argument("--equilibrar", action="store_true",
                    help="sorteia uma página de cada ano por rodada, para cobrir todos os anos da busca")
-    p.add_argument("--modo", choices=("terminal", "janela"), default="terminal",
-                   help="onde a pessoa resolve o CAPTCHA (padrão: terminal)")
+    p.add_argument("--modo", choices=("terminal", "janela", "app"), default="terminal",
+                   help="onde a pessoa resolve o CAPTCHA: terminal (padrão), janela do navegador ou página Captura do app")
     p.add_argument("--workers", type=int, default=config.OCR_WORKERS,
                    help=f"processos de OCR em paralelo (padrão: {config.OCR_WORKERS})")
     p.add_argument("--guardar-imagens", metavar="DIR", help="mantém uma cópia de cada imagem em DIR/<bib>/")
@@ -297,9 +395,41 @@ def criar_parser():
 
     p = sub.add_parser("status", help="mostra o andamento: páginas por status, acervo e termo, e erros")
     p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("doctor", help="confere se o ambiente está pronto (Python, pacotes, Tesseract, navegador, .env) "
+                                      "e diz o que falta")
+    p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("init", help="prepara o primeiro uso: cria o .env a partir de .env.example e a pasta data/ "
+                                    "(nunca sobrescreve)")
+    p.set_defaults(func=cmd_init)
+
+    p = sub.add_parser("app", help="abre a interface web local (Streamlit; só leitura): painel, laboratório, explorador, "
+                                   "tópicos e achados")
+    p.add_argument("--banco", dest="banco_app", choices=MODOS_BANCO,
+                   help="banco da interface (o mesmo que a opção global --banco, escrita depois do comando)")
+    p.add_argument("--demo", action="store_true", help="usa o banco de demonstração (demo/hdb_demo.sqlite), sem credenciais")
+    p.add_argument("--porta", type=int, default=8501, help="porta do servidor local (padrão: 8501)")
+    p.set_defaults(func=cmd_app)
+
+    p = sub.add_parser("sync", help="sincroniza o banco local (SQLite) com o remoto (Supabase): status, enviar, baixar")
+    acoes = p.add_subparsers(dest="acao", required=True)
+    q = acoes.add_parser("status", help="linhas de cada tabela nos dois bancos e quantas são novas em cada direção")
+    q.add_argument("--tabelas", help="só estas tabelas, separadas por vírgula")
+    q.set_defaults(func=cmd_sync, simular=False, tudo=False, sim=False)
+    for acao, ajuda in (("enviar", "envia o que é novo ou mudou no banco local para o Supabase (compartilhado)"),
+                        ("baixar", "traz o que é novo ou mudou no Supabase para o banco local")):
+        q = acoes.add_parser(acao, help=ajuda)
+        q.add_argument("--tabelas", help="só estas tabelas, separadas por vírgula")
+        q.add_argument("--simular", action="store_true", help="só mostra quantas linhas seriam criadas e atualizadas")
+        q.add_argument("--tudo", action="store_true", help="ignora as marcas e compara as tabelas inteiras")
+        q.add_argument("--sim", action="store_true", help="não pergunta antes de gravar")
+        q.set_defaults(func=cmd_sync)
     return parser
 
 
 def main(argv=None):
     args = criar_parser().parse_args(argv)
+    if args.banco:  # vale para o comando todo, inclusive para `doctor`
+        os.environ["HDB_BANCO"] = args.banco
     args.func(args)

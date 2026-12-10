@@ -50,14 +50,14 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import Markdown, display
 from hdb import config
-from hdb.banco import BancoSupabase
+from hdb.banco import abrir_banco
 from hdb.categorias import categorias
 from hdb.estatistica import bootstrap_ic, cochran_armitage, diferenca_ic, fdr_bh, spearman_tendencia, wilson
 from hdb.topicos import nomear
 
 pd.set_option("display.width", 220)
 pd.set_option("display.max_columns", 30)
-banco = BancoSupabase()
+banco = abrir_banco()
 db = banco.cliente      # lê o config/.env pelo módulo hdb
 
 def ler_tudo(consulta, bloco=1000):

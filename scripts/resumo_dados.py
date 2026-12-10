@@ -261,8 +261,8 @@ def montar(dados):
 
 
 def main():
-    from hdb.banco import BancoSupabase
-    texto = montar(ler(BancoSupabase()))
+    from hdb.banco import abrir_banco
+    texto = montar(ler(abrir_banco()))
     SAIDA.write_text(texto, encoding="utf-8")
     print("gravado", SAIDA)
 

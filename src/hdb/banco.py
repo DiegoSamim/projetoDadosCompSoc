@@ -1,9 +1,11 @@
-"""Banco das páginas, ocorrências e textos: Supabase em produção, memória nos testes.
+"""Banco das páginas, ocorrências e textos: SQLite local (padrão), Supabase compartilhado, memória nos testes.
 
-As duas classes têm a mesma interface. `BancoMemoria` reproduz a semântica das funções SQL de
+As classes têm a mesma interface (`BancoSQLite` está em banco_sqlite.py; `abrir_banco` escolhe pela configuração). `BancoMemoria` reproduz a semântica das funções SQL de
 db/schema.sql (reserva sem repetição, novas tentativas, reserva expirada), para os testes
 rodarem sem rede.
 """
+import hashlib
+import json
 import os
 import random
 import re
@@ -58,6 +60,38 @@ def periodo_legal_do_ano(ano):
         if ano < limite:
             return nome
     return "depois de 1888"
+
+
+def _agora_iso():
+    return datetime.now().isoformat(sep=" ")
+
+
+def _periodo_curto(periodo):
+    """'1850–1871 (Eusébio → ...)' vira '1850–1871'; nulo fica nulo."""
+    return None if not periodo else (periodo if periodo.startswith("antes") else periodo.split(" ")[0])
+
+
+def _candidato(linha):
+    """Anúncio a conferir: só o texto, o período, o tipo do código (para escolher o formulário) e o link."""
+    return {"id": linha["id"], "texto": linha.get("texto") or "", "periodo": _periodo_curto(linha.get("periodo_legal")),
+            "tipo": linha.get("c_tipo"), "link": linha.get("link"), "bib": linha.get("bib"),
+            "pagina_fisica": linha.get("pagina_fisica")}
+
+
+def _rodizio(candidatos, limite, semente=0, periodo=None, tipo=None):
+    """Até `limite` candidatos em ordem pseudoaleatória estável pela `semente`, em rodízio entre os períodos
+    (um de cada período por rodada), depois de filtrar por `periodo` e `tipo`."""
+    grupos = {}
+    for c in candidatos:
+        if (periodo and c["periodo"] != periodo) or (tipo and c["tipo"] != tipo):
+            continue
+        grupos.setdefault(c["periodo"] or "", []).append(c)
+    sorteio = lambda c: hashlib.md5(f"{semente}:{c['id']}".encode()).hexdigest()
+    filas = [sorted(g, key=sorteio) for _, g in sorted(grupos.items())]
+    saida = []
+    for rodada in range(max((len(f) for f in filas), default=0)):
+        saida += [f[rodada] for f in filas if rodada < len(f)]
+    return saida[:max(int(limite), 0)]
 
 
 ESPERAS = (1, 3)  # segundos antes da 2ª e da 3ª tentativa (3 tentativas no total)
@@ -406,6 +440,37 @@ class BancoSupabase:
     def status(self):
         return self._rpc("resumo_status")
 
+    # --- conferência (rótulos do grupo) ---
+
+    def registrar_conferencia(self, anuncio_id, campo, valor, quem):
+        """Grava (upsert por anúncio, campo e quem) o rótulo `valor` (bool, texto, lista, número, par ou None)."""
+        self.cliente.table("conferencias").upsert(
+            [{"anuncio_id": int(anuncio_id), "campo": campo, "valor": valor, "quem": quem, "criado_em": _agora_iso()}],
+            on_conflict="anuncio_id,campo,quem").execute()
+
+    def conferencias(self, quem=None):
+        """Os rótulos como [{id, anuncio_id, campo, valor, quem, criado_em}], por id; só os de `quem` se dado."""
+        consulta = self.cliente.table("conferencias").select("id,anuncio_id,campo,valor,quem,criado_em")
+        if quem:
+            consulta = consulta.eq("quem", quem)
+        return _todas(consulta.order("id"))
+
+    def anuncios_para_conferir(self, quem, limite, periodo=None, tipo=None, semente=0,
+                               ignorar_conferidos_por_alguem=False):
+        """Anúncios do corpus ainda não conferidos por `quem` ([{id, texto, periodo, tipo, link, bib, pagina_fisica}]),
+        em ordem pseudoaleatória estável pela `semente` e em rodízio entre os períodos. Não traz o que o código extraiu
+        além do tipo. Com `ignorar_conferidos_por_alguem`, também sai quem já foi conferido por outra pessoa."""
+        feitos = {c["anuncio_id"] for c in self.conferencias(None if ignorar_conferidos_por_alguem else quem)}
+        ids = [i for i in self.ids_do_corpus(config.VERSAO_CORPUS) if i not in feitos]
+        por_id = {}
+        colunas = "id,texto,periodo_legal,c_tipo,link,bib,pagina_fisica,c_criado_em"
+        for i in range(0, len(ids), 100):
+            for l in _todas(self.cliente.table("anuncios_completos").select(colunas).in_("id", ids[i:i + 100]).order("id")):
+                antigo = por_id.get(l["id"])  # várias versões de campos: fica a mais recente
+                if antigo is None or (l.get("c_criado_em") or "") > (antigo.get("c_criado_em") or ""):
+                    por_id[l["id"]] = l
+        return _rodizio([_candidato(l) for l in por_id.values()], limite, semente, periodo, tipo)
+
 
 class BancoMemoria:
     """Mesma interface de `BancoSupabase`, em dicionários. `agora` permite simular o tempo."""
@@ -428,6 +493,7 @@ class BancoMemoria:
         self.dados_acervos = {}  # bib -> {ano_inicio, ano_fim, total_paginas}
         self.periodos = {}  # (local, periodo, posicao) -> {nome_lista, bib, erro}
         self.contagens = {}  # (bib, termo) -> paginas
+        self.rotulos = {}  # (anuncio_id, campo, quem) -> dict (a tabela conferencias)
 
     def garantir_acervo(self, bib, nome):
         self.acervos.setdefault(str(bib), nome)
@@ -789,6 +855,34 @@ class BancoMemoria:
                 "termos": [{"local": l, "periodo": p, "termo": t, "acervos": len(v["bibs"]),
                             "paginas": v["paginas"]} for (l, p, t), v in sorted(termos.items())]}
 
+    def registrar_conferencia(self, anuncio_id, campo, valor, quem):
+        antigo = self.rotulos.get((int(anuncio_id), campo, quem))
+        self.rotulos[(int(anuncio_id), campo, quem)] = {
+            "id": antigo["id"] if antigo else len(self.rotulos) + 1, "anuncio_id": int(anuncio_id), "campo": campo,
+            "valor": json.loads(json.dumps(valor)), "quem": quem, "criado_em": self.agora().isoformat(sep=" ")}
+
+    def conferencias(self, quem=None):
+        return [dict(r) for r in sorted(self.rotulos.values(), key=lambda r: r["id"]) if quem in (None, r["quem"])]
+
+    def anuncios_para_conferir(self, quem, limite, periodo=None, tipo=None, semente=0,
+                               ignorar_conferidos_por_alguem=False):
+        feitos = {r["anuncio_id"] for r in self.conferencias(None if ignorar_conferidos_por_alguem else quem)}
+        por_id = {}
+        for (pagina_id, _), lista in self.lista_anuncios.items():
+            pagina = self.paginas.get(pagina_id, {})
+            for a in lista:
+                por_id[a["id"]] = {**a, "ano": pagina.get("ano"), "link": pagina.get("link"), "bib": pagina.get("bib"),
+                                   "pagina_fisica": pagina.get("pagina_fisica")}
+        candidatos = []
+        for anuncio_id in self.ids_do_corpus(config.VERSAO_CORPUS):
+            a = por_id.get(anuncio_id)
+            if a is None or anuncio_id in feitos:
+                continue
+            campos = [c for (i, _), c in sorted(self.campos.items(), key=lambda kv: kv[1]["criado_em"]) if i == anuncio_id]
+            candidatos.append(_candidato({**a, "periodo_legal": periodo_legal_do_ano(a["ano"]),
+                                          "c_tipo": campos[-1].get("tipo") if campos else None}))
+        return _rodizio(candidatos, limite, semente, periodo, tipo)
+
     def liberar_reservas(self, quem):
         minhas = [p for p in self.paginas.values() if p["status"] == "reservada" and p["reservada_por"] == quem]
         for p in minhas:
@@ -821,3 +915,27 @@ class BancoMemoria:
                               for t in erros],
             "paginas_por_captcha": round(oks / captchas, 1) if captchas else None,
         }
+
+
+MODOS_BANCO = ("local", "supabase", "ambos")
+
+
+def abrir_banco(modo=None, caminho=None):
+    """O banco escolhido: `modo` (ou HDB_BANCO; padrão "local") e, no local, `caminho` (ou HDB_SQLITE).
+
+    "local" e "ambos" abrem o SQLite; "supabase", o Supabase. Em "ambos" o SQLite é o banco de trabalho e o
+    Supabase o espelho: por enquanto é igual a "local" (a sincronização vem com `hdb sync`).
+    Um caminho relativo em HDB_SQLITE vale a partir da raiz do projeto."""
+    load_dotenv(config.RAIZ / ".env")
+    modo = (modo or os.environ.get("HDB_BANCO") or "local").strip().lower()
+    if modo not in MODOS_BANCO:
+        raise RuntimeError(f"modo de banco inválido: {modo!r}; use um de: {', '.join(MODOS_BANCO)} "
+                           "(opção --banco ou variável HDB_BANCO)")
+    if modo == "supabase":
+        return BancoSupabase()
+    from hdb.banco_sqlite import BancoSQLite  # aqui para evitar o ciclo (banco_sqlite importa deste módulo)
+
+    caminho = caminho or os.environ.get("HDB_SQLITE")
+    if caminho and caminho != ":memory:" and not os.path.isabs(caminho):
+        caminho = config.RAIZ / caminho
+    return BancoSQLite(caminho or None)

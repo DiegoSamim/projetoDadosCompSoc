@@ -96,8 +96,8 @@ def main(argv=None, banco=None, saida=None, textos=None, excluir=None):
         print(f"{saida} já tem rótulos (chave `rotulos`); não sobrescrevo. Use --forcar para sobrescrever.")
         return 1
     if banco is None:
-        from hdb.banco import BancoSupabase
-        banco = BancoSupabase()
+        from hdb.banco import abrir_banco
+        banco = abrir_banco()
     itens = sortear(banco, textos if textos is not None else ler_textos(banco),
                     ids_excluidos() if excluir is None else excluir, semente=args.semente, pedidos=pedidos)
     Path(saida).write_text(json.dumps(itens, ensure_ascii=False, indent=1), encoding="utf-8")

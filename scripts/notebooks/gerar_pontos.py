@@ -51,14 +51,14 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import Markdown, display
 from hdb import config
-from hdb.banco import BancoSupabase
+from hdb.banco import abrir_banco
 from hdb.medidas import carregar
 from hdb.pontos_mudanca import DATAS_LEGAIS, MEDIDAS, MIN_N_ANO, SEM_PONTO, calcular_pontos, texto_ponto
 from hdb.relatorio import num, tabela
 
 pd.set_option("display.width", 220)
 pd.set_option("display.max_columns", 30)
-df = carregar(BancoSupabase(), config)
+df = carregar(abrir_banco(), config)
 print(f"{len(df)} anúncios no corpus {config.VERSAO_CORPUS} com período legal")
 if len(df) != __N_COM__:
     print(f"ATENÇÃO: os comentários deste caderno foram escritos para __N_COM__ anúncios e agora são {len(df)}: "

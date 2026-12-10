@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from hdb import config  # noqa: E402
-from hdb.banco import BancoSupabase  # noqa: E402
+from hdb.banco import abrir_banco  # noqa: E402
 from hdb.busca import SiteIndisponivel, coletar_ocorrencias, nova_sessao  # noqa: E402
 
 LISTAR_NO_MAXIMO = 200  # ocorrências listadas por célula (a lista sai em ordem de data)
@@ -208,7 +208,7 @@ def main():
                        help="usa a lista COBERTURA (anos mal cobertos; sorteio equilibrado por ano)")
     p.add_argument("--pessoa", type=int, choices=sorted(PESSOAS), help="só as células desta pessoa")
     args = p.parse_args()
-    banco = BancoSupabase()
+    banco = abrir_banco()
     if args.etapa == "listar":
         listar(banco, args.pessoa, args.extras, args.complemento, args.cobertura)
     elif args.etapa == "capturar":

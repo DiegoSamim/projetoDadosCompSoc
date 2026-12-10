@@ -36,12 +36,12 @@ import json, random
 from IPython.display import HTML, display
 import pandas as pd
 from hdb import config, corpus
-from hdb.banco import BancoSupabase
+from hdb.banco import abrir_banco
 from resumo_dados import nomear   # nomes sugeridos dos temas (usa hdb.topicos.nomear quando existir)
 
 pd.set_option("display.max_colwidth", None)
 pd.set_option("display.width", 220)
-banco = BancoSupabase()
+banco = abrir_banco()
 db = banco.cliente
 
 def ler_tudo(consulta, bloco=1000):

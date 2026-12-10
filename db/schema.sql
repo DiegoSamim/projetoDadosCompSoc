@@ -888,3 +888,29 @@ $$;
 revoke all on function public.reservar_paginas_equilibradas(text, int, text, text, int, int, bigint[])
     from public, anon, authenticated;
 grant execute on function public.reservar_paginas_equilibradas(text, int, text, text, int, int, bigint[]) to service_role;
+
+
+-- ============================================================================================
+-- Conferência: rótulos do grupo (feitos à mão, às cegas) para medir o que o código extrai.
+-- Uma linha por (anúncio, campo, quem); `valor` é JSON (bool, texto, lista, número, par [min, max]
+-- ou null). Os campos são os de tests/fixtures/campos_gold.json (recompensa, nacoes, idade, marcas,
+-- sexo) mais `tipo_correto` e `nao_e_anuncio`. Nome sugerido da migração: `conferencias`. Idempotente.
+-- Ainda NÃO aplicada no Supabase: `hdb sync` pula esta tabela enquanto ela não existir lá.
+-- ============================================================================================
+
+create table if not exists public.conferencias (
+    id         bigint generated always as identity primary key,
+    anuncio_id bigint      not null references public.anuncios (id) on delete cascade,
+    campo      text        not null,
+    valor      jsonb,
+    quem       text        not null,
+    criado_em  timestamptz not null default now(),
+    unique (anuncio_id, campo, quem)
+);
+create index if not exists conferencias_quem_idx on public.conferencias (quem);
+create index if not exists conferencias_campo_idx on public.conferencias (campo);
+
+alter table public.conferencias enable row level security;
+
+revoke all on table public.conferencias from anon, authenticated;
+grant select, insert, update, delete on table public.conferencias to service_role;

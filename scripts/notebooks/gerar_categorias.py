@@ -48,11 +48,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import HTML, Markdown, display
 from hdb import config
-from hdb.banco import BancoSupabase
+from hdb.banco import abrir_banco
 from hdb.campos import _simples
 from hdb.categorias import QUALIDADES, DEFEITOS, MARCAS_CORPO, ocorrencias
 
-db = BancoSupabase().cliente      # só leitura; lê o config/.env pelo módulo hdb
+db = abrir_banco().cliente      # só leitura; lê o config/.env pelo módulo hdb
 
 def ler_tudo(consulta, bloco=1000):
     """Executa a consulta em blocos de 1000 linhas e junta o resultado."""
