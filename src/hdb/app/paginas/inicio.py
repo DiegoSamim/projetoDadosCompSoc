@@ -1,35 +1,44 @@
-"""Início: o que é o projeto, como usar cada página, os selos e os limites."""
+"""Início: de onde vem o projeto, o que ele faz e por onde começar."""
 import streamlit as st
 
 from hdb.app import comum
 
 st.title("Anúncios de pessoas escravizadas na Hemeroteca Digital")
-st.markdown(
-    "Este projeto captura páginas de jornais do século XIX da Hemeroteca Digital Brasileira, lê o texto por OCR e "
-    "separa os anúncios.  \n"
-    "De cada anúncio, regras extraem o tipo (fuga, aluguel, venda, ama de leite) e campos como sexo, idade, nação, "
-    "recompensa e marcas no corpo.  \n"
-    "Os anúncios de pessoas formam um corpus, e um modelo de tópicos (LDA) agrupa os textos parecidos.  \n"
-    "A pergunta é se o que se anunciava mudou entre os períodos legais (1831, 1850, 1871, 1888).  \n"
-    "Só as páginas Conferência e Captura gravam no banco; todas as outras só leem.")
 
-st.subheader("Como usar")
+st.subheader("De onde vem este projeto")
 st.markdown(
-    "- **Painel**: o que o banco tem hoje (páginas lidas, anúncios, cobertura por jornal e década, anos sem página).\n"
-    "- **Laboratório**: cole um anúncio e veja o que o código extrai, com o trecho que justificou cada campo.\n"
-    "- **Explorador**: busque uma palavra ou frase nos anúncios e compare o texto original com o padronizado.\n"
-    "- **Tópicos**: as palavras de cada tópico, o peso por período, anúncios típicos e a estabilidade entre sementes.\n"
-    "- **Achados**: o quadro das nove afirmações, com selo de força e intervalos de confiança.")
+    "Esta ferramenta nasceu de um trabalho do curso de **Computador e Sociedade (ECI) da UFRJ**.  \n"
+    "Nos jornais do Rio de Janeiro do século XIX havia muitos anúncios de pessoas escravizadas: fugas, vendas, "
+    "aluguéis, amas de leite. Lê-los um a um é lento; com o computador dá para ler milhares e **comparar épocas**.  \n"
+    "A pergunta do trabalho: **o que se anunciava mudou depois das leis de 1831, 1850, 1871 e 1888?**  \n"
+    "O que começou como código do trabalho virou esta ferramenta, para que outras pessoas possam consultar os "
+    "dados e repetir a análise.")
 
-st.subheader("Selos de força")
+st.subheader("O que ela faz")
+st.markdown(
+    "1. **Captura** páginas dos jornais na [Hemeroteca Digital](https://memoria.bn.gov.br) e lê o texto (OCR).\n"
+    "2. **Separa** os anúncios e anota o tipo (fuga, venda, aluguel...) e dados como sexo, idade e recompensa.\n"
+    "3. **Compara** os períodos e mostra o que mudou, dizendo quão firme é cada conclusão.")
+
+st.subheader("Por onde começar")
+st.markdown(
+    "- **Quero ver o que mudou** → abra **Achados**. Exemplo: veja se a recompensa nas fugas diminuiu.\n"
+    "- **Quero procurar uma palavra** → abra **Explorador** e busque, por exemplo, `fugio` ou `ama de leite`.\n"
+    "- **Quero testar um anúncio** → abra **Laboratório**, cole um texto e veja o que a ferramenta entende dele.\n"
+    "- **Quero saber o tamanho da base** → abra **Painel**.\n"
+    "- **Quero ajudar a conferir** → abra **Conferência** e diga, às cegas, o tipo de alguns anúncios.")
+st.caption("Também há **Tópicos** (temas que o computador encontrou) e **Captura** (buscar páginas novas). "
+           "Só Conferência e Captura gravam no banco; as outras só leem.")
+
+st.subheader("Como ler os resultados")
+st.markdown("Cada achado vem com um selo que diz quão firme ele é:")
 for selo, (_, _, sentido) in comum.SELOS.items():
     st.markdown(f"{comum.selo_md(selo)} {sentido}")
 
 st.subheader("Limites")
 st.markdown(
-    "- **Amostra por busca**: as páginas vêm de frases de busca, não de sorteio; as proporções descrevem o que a busca "
+    "- **Amostra por busca**: as páginas vêm de frases de busca, não de sorteio; os números descrevem o que a busca "
     "encontrou, não o jornal inteiro.\n"
-    "- **OCR**: o texto tem erros de leitura; o código perde parte dos campos (por exemplo, recompensas).\n"
-    "- **Rótulos do assistente**: as conferências feitas até agora foram rotuladas por um assistente, não pelo grupo; "
-    "os nomes dos tópicos são sugestões.\n"
+    "- **OCR**: o texto tem erros de leitura, e parte dos campos (como recompensas) se perde.\n"
+    "- **Rótulos do assistente**: as conferências feitas até agora foram rotuladas por um assistente, não pelo grupo.\n"
     "- **1888 sem páginas**: o ano da Abolição não tem páginas lidas, então o último período termina antes dele.")
