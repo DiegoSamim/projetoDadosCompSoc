@@ -36,6 +36,7 @@ TAMANHO_HIRES = "6464x8940"
 TIMEOUT_IMAGEM = 60  # segundos esperando a imagem da página aparecer
 MAX_PAGINAS = 50  # páginas por execução
 TIMEOUT_CAPTCHA_JANELA = 600  # segundos que a pessoa tem para resolver o CAPTCHA no modo janela
+TIMEOUT_CODIGO_APP = 15 * 60  # segundos esperando o código do CAPTCHA no modo app, antes de encerrar a captura
 
 # OCR (Tesseract) e fila de páginas no banco
 OCR_LARGURAS = (3000, 4500)  # larguras, em px, tentadas em ordem; a 2ª só entra se a 1ª render pouco texto

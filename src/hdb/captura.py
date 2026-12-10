@@ -6,11 +6,13 @@ mostra o CAPTCHA e espera o código; todo o resto (navegar, baixar, ler o texto,
 O Playwright é importado dentro das funções de navegador, para os testes não dependerem dele.
 """
 import json
+import os
 import re
 import shutil
 import signal
 import time
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from datetime import datetime
 from itertools import chain
 from io import BytesIO
 from pathlib import Path
@@ -122,15 +124,116 @@ def _resolver_no_terminal(page):
             destino = _salvar_imagem_captcha(frame)
 
 
+# ---------- modo app: o CAPTCHA é resolvido por uma pessoa na página "Captura" do app ----------
+#
+# Protocolo de arquivos em config.CAPTURA_DIR (a pessoa digita; nada aqui lê nem resolve o CAPTCHA):
+#   captcha.png  a imagem do CAPTCHA, regravada a cada troca;
+#   estado.json  {"rodando", "aguardando_codigo", "imagem", "pagina", "capturadas", "erros", "quem", "atualizado_em"},
+#                gravado de forma atômica (arquivo temporário + os.replace);
+#   codigo.txt   escrito pela página: o código digitado, ou só uma quebra de linha para trocar a imagem. O processo
+#                lê, apaga e segue; passados `config.TIMEOUT_CODIGO_APP` s sem código, a captura encerra.
+
+ARQUIVO_ESTADO, ARQUIVO_CODIGO, ARQUIVO_IMAGEM = "estado.json", "codigo.txt", "captcha.png"
+BATIMENTO = 10  # segundos entre regravações do estado enquanto espera o código (a página vê que o processo vive)
+_estado_app = {}
+
+
+class TempoDeCodigoEsgotado(EOFError):
+    """Ninguém digitou o código a tempo. É um EOFError para `capturar` encerrar como na entrada fechada do terminal."""
+
+
+def estado_inicial(quem=None):
+    return {"rodando": True, "aguardando_codigo": False, "imagem": str(config.CAPTURA_DIR / ARQUIVO_IMAGEM),
+            "pagina": None, "capturadas": 0, "erros": 0, "quem": quem, "atualizado_em": None}
+
+
+def gravar_estado(estado, caminho=None):
+    """Grava o estado em JSON de forma atômica: nunca se lê um arquivo pela metade."""
+    caminho = Path(caminho or config.CAPTURA_DIR / ARQUIVO_ESTADO)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    temporario = caminho.with_name(caminho.name + ".tmp")
+    temporario.write_text(json.dumps(estado, ensure_ascii=False), encoding="utf-8")
+    os.replace(temporario, caminho)
+
+
+def atualizar_estado(**mudancas):
+    """Muda campos do estado do modo app e o grava (com `atualizado_em` de agora)."""
+    if not _estado_app:
+        _estado_app.update(estado_inicial())
+    _estado_app.update(mudancas, atualizado_em=datetime.now().isoformat(timespec="seconds"))
+    gravar_estado(_estado_app)
+
+
+def _ler_codigo_digitado():
+    """O que a pessoa escreveu em codigo.txt (o arquivo é apagado); None se não há arquivo pronto.
+
+    "" significa só uma quebra de linha: trocar a imagem. Arquivo vazio (ainda sendo escrito) não conta."""
+    arquivo = config.CAPTURA_DIR / ARQUIVO_CODIGO
+    try:
+        if arquivo.stat().st_size == 0:
+            return None
+        texto = arquivo.read_text(encoding="utf-8", errors="replace").strip()
+        arquivo.unlink()
+    except OSError:
+        return None
+    return texto
+
+
+def _esperar_codigo_da_pessoa(page, limite):
+    """Espera o codigo.txt (até `limite` s). Devolve o texto, ou "" para trocar a imagem."""
+    fim = time.monotonic() + limite
+    ultimo_batimento = time.monotonic()
+    while True:
+        codigo = _ler_codigo_digitado()
+        if codigo is not None:
+            return codigo
+        if time.monotonic() >= fim:
+            raise TempoDeCodigoEsgotado(f"ninguém digitou o código do CAPTCHA em {limite:g} s; captura encerrada "
+                                        "(as páginas não concluídas voltam para a fila)")
+        if time.monotonic() - ultimo_batimento >= BATIMENTO:
+            atualizar_estado()
+            ultimo_batimento = time.monotonic()
+        page.wait_for_timeout(500)
+
+
+def _resolver_no_app(page, limite=None):
+    limite = config.TIMEOUT_CODIGO_APP if limite is None else limite
+    frame = page.frame(name="CaptchaWnd")
+    destino = _salvar_imagem_captcha(frame)
+    try:
+        while captcha_visivel(page):
+            atualizar_estado(aguardando_codigo=True, imagem=str(destino))
+            codigo = _esperar_codigo_da_pessoa(page, limite)
+            atualizar_estado(aguardando_codigo=False)
+            if not codigo:
+                frame.locator("#RadCaptcha1_CaptchaLinkButton").click()
+                page.wait_for_timeout(1500)
+                destino = _salvar_imagem_captcha(frame)
+                continue
+            frame.locator("#RadCaptcha1_CaptchaTextBox").fill(codigo)
+            frame.locator("#EnviarBtn_input").click()
+            page.wait_for_timeout(2000)
+            if captcha_visivel(page):
+                print("Código incorreto.")
+                destino = _salvar_imagem_captcha(frame)
+    finally:
+        if _estado_app.get("aguardando_codigo"):
+            atualizar_estado(aguardando_codigo=False)
+
+
 def _resolver_na_janela(page):
     print("\a\nCAPTCHA: resolva na janela do navegador (a captura continua sozinha depois).", flush=True)
     page.locator(IFRAME_CAPTCHA).first.wait_for(state="hidden", timeout=config.TIMEOUT_CAPTCHA_JANELA * 1000)
 
 
-def resolver_com_pessoa(page, modo):
-    """Espera uma pessoa resolver o CAPTCHA visível: `modo` é "terminal" ou "janela"."""
+def resolver_com_pessoa(page, modo, limite_codigo=None):
+    """Espera uma pessoa resolver o CAPTCHA visível: `modo` é "terminal", "app" ou "janela".
+
+    No modo app, `limite_codigo` (padrão `config.TIMEOUT_CODIGO_APP`) é o tempo máximo esperando o código."""
     if modo == "terminal":
         _resolver_no_terminal(page)
+    elif modo == "app":
+        _resolver_no_app(page, limite_codigo)
     else:
         _resolver_na_janela(page)
 
@@ -147,14 +250,14 @@ def carregar_pagina(page, pagfis, tamanho):
     )
 
 
-def esperar_imagem(page, anterior, modo, timeout=None):
+def esperar_imagem(page, anterior, modo, timeout=None, limite_codigo=None):
     """Espera um src novo com "cache" em #DocumentoImg. Devolve (src, captchas resolvidos)."""
     timeout = timeout or config.TIMEOUT_IMAGEM
     captchas = 0
     limite = time.monotonic() + timeout
     while time.monotonic() < limite:
         if captcha_visivel(page):
-            resolver_com_pessoa(page, modo)
+            resolver_com_pessoa(page, modo, limite_codigo)
             captchas += 1
             limite = time.monotonic() + timeout  # o tempo da pessoa não conta
             continue
@@ -351,6 +454,16 @@ def capturar(banco, quem, bib=None, termo=None, max_paginas=config.MAX_PAGINAS, 
     bib_aberto = None
     pendentes = {}
     config.TMP_DIR.mkdir(parents=True, exist_ok=True)
+    if modo == "app":  # estado novo e nenhum código velho esperando
+        _estado_app.clear()
+        _estado_app.update(estado_inicial(quem))
+        (config.CAPTURA_DIR / ARQUIVO_CODIGO).unlink(missing_ok=True)
+        atualizar_estado()
+
+    def marcar(**mudancas):  # só o modo app tem arquivo de estado
+        if modo == "app":
+            atualizar_estado(capturadas=contagem["ok"], erros=contagem["erro"], **mudancas)
+
     executor = _criar_executor(workers)
     try:
         _processar_orfas(banco, quem, executor, pendentes, segmentar)
@@ -366,18 +479,19 @@ def capturar(banco, quem, bib=None, termo=None, max_paginas=config.MAX_PAGINAS, 
             return
         with sync_playwright() as p:
             context = p.chromium.launch_persistent_context(
-                config.CAPTURA_DIR / "perfil", headless=(modo == "terminal"))
+                config.CAPTURA_DIR / "perfil", headless=(modo in ("terminal", "app")))
             page = context.pages[0] if context.pages else context.new_page()
             try:
                 for pagina in chain([primeira], fila):
                     pagfis = pagina["pagina_fisica"]
+                    marcar(pagina=f"{pagina['bib']}/{pagfis}")
                     inicio = time.monotonic()
                     try:
                         captchas, largura, altura, nbytes = _capturar_pagina(
                             page, context, pagina, modo, tamanho, pagina["bib"] != bib_aberto)
                         bib_aberto = pagina["bib"]
-                    except EOFError:
-                        print("\nEntrada encerrada durante o CAPTCHA; captura interrompida.")
+                    except EOFError as e:
+                        print("\n" + (str(e) or "Entrada encerrada durante o CAPTCHA; captura interrompida."))
                         break  # a página volta para a fila em liberar_reservas, sem gastar tentativa
                     except Exception as e:
                         if isinstance(e, TimeoutError):
@@ -399,6 +513,7 @@ def capturar(banco, quem, bib=None, termo=None, max_paginas=config.MAX_PAGINAS, 
                         _enviar_ocr(executor, pendentes, pagina, caminho_tmp(pagina["bib"], pagfis),
                                     largura, altura, nbytes, time.monotonic() - inicio, captchas, segmentar)
                     _gravar_prontos(banco, quem, pendentes, contagem, guardar)
+                    marcar()
                     time.sleep(config.PAUSA_CAPTURA)
             finally:
                 context.close()
@@ -414,6 +529,7 @@ def capturar(banco, quem, bib=None, termo=None, max_paginas=config.MAX_PAGINAS, 
         liberadas = banco.liberar_reservas(quem)
         if liberadas:
             print(f"{liberadas} páginas devolvidas à fila.")
+        marcar(rodando=False, aguardando_codigo=False)
 
 
 def importar_existentes(banco, quem, workers=config.OCR_WORKERS):
