@@ -15,3 +15,16 @@ __pycache__/
 .claude/settings.local.json
 .agents/
 skills-lock.json
+
+# bancos locais SQLite (o de demonstração, em demo/, é versionado)
+*.sqlite-wal
+*.sqlite-shm
+data/*.sqlite
+
+# configuração local de ferramentas de IA (identifica o projeto do banco)
+.mcp.json
+
+# empacotamento
+*.egg-info/
+build/
+dist/

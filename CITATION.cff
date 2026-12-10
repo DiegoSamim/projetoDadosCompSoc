@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "Se você usar este software ou os dados derivados, cite-o como abaixo."
+title: "Anúncios de pessoas escravizadas na Hemeroteca Digital Brasileira: coleta, OCR, campos e modelagem de tópicos"
+type: software
+version: 0.1.0
+date-released: 2026-11-26
+license: MIT
+repository-code: "https://github.com/DiegoSamim/projetoDadosCompSoc"
+authors:
+  - family-names: Galetti
+    given-names: João
+  - family-names: Samim
+    given-names: Diego
+  - family-names: Sena
+    given-names: Luís Rafael
+keywords:
+  - hemeroteca digital
+  - história digital
+  - modelagem de tópicos
+  - OCR
+  - escravidão
+abstract: >-
+  Ferramenta que captura páginas de jornais do Rio de Janeiro (1821 a 1887) na Hemeroteca Digital Brasileira,
+  lê o texto com OCR, separa os anúncios, extrai campos (tipo, sexo, idade, nação, recompensa, marcas no corpo)
+  e aplica modelagem de tópicos para comparar os períodos delimitados pelas leis do século XIX.

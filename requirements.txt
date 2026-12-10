@@ -1,15 +1,3 @@
-requests
-beautifulsoup4
-lxml
-pandas
-matplotlib
-ipykernel
-pytest
-# captura, OCR e banco
-playwright
-opencv-python-headless
-pytesseract
-jiwer
-supabase==2.34.1
-python-dotenv==1.2.4
-scikit-learn
+# Atalho: `pip install -r requirements.txt` instala o projeto em modo editável com todos os extras.
+# Para instalar só o que precisa, veja os extras em pyproject.toml (captura, supabase, cadernos, app, dev).
+-e .[tudo]

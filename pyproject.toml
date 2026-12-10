@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "projeto-hdb"
+version = "0.1.0"
+description = "Anúncios de pessoas escravizadas na Hemeroteca Digital Brasileira: coleta, OCR, campos e modelagem de tópicos"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "João Galetti" },
+    { name = "Diego Samim" },
+    { name = "Luís Rafael Sena" },
+]
+keywords = ["hemeroteca digital", "história digital", "modelagem de tópicos", "OCR", "escravidão"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Natural Language :: Portuguese (Brazilian)",
+]
+# O mínimo para rodar a análise e a linha de comando sobre um banco já preenchido.
+dependencies = [
+    "requests",
+    "httpx",
+    "python-dotenv",
+    "beautifulsoup4",
+    "lxml",
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+# Captura das páginas da Hemeroteca e OCR (exige também o programa Tesseract, ver README).
+captura = ["playwright", "opencv-python-headless", "pytesseract", "jiwer"]
+# Banco compartilhado (Supabase).
+supabase = ["supabase==2.34.1"]
+# Gerar e executar os cadernos de análise.
+cadernos = ["nbformat", "nbclient", "ipykernel"]
+# Interface web local.
+app = ["streamlit"]
+dev = ["pytest"]
+tudo = [
+    "projeto-hdb[captura,supabase,cadernos,app,dev]",
+]
+
+[project.scripts]
+hdb = "hdb.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+hdb = ["*.sql"]
