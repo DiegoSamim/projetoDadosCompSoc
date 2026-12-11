@@ -50,8 +50,8 @@ receba um banco do grupo e aponte `HDB_SQLITE` para ele.
 
 ## Conferência: passo a passo
 
-A Conferência existe para o **grupo** refazer, à mão, os rótulos que até agora foram feitos pelo assistente de IA do
-projeto, e medir a precisão do código com eles. Você lê o anúncio original **sem ver o que o código extraiu**.
+A Conferência existe para o **grupo** refazer, à mão, os rótulos que até agora foram feitos com apoio de um agente
+auxiliar de análise, e medir a precisão do código com eles. Você lê o anúncio original **sem ver o que o código extraiu**.
 
 Uso em grupo: **cada pessoa usa o seu próprio nome**, sempre o mesmo (por exemplo `ana`). O nome é a chave dos rótulos:
 os seus rótulos e os de outra pessoa para o mesmo anúncio ficam separados, e é isso que permite medir a concordância

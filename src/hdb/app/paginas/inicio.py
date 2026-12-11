@@ -40,5 +40,5 @@ st.markdown(
     "- **Amostra por busca**: as páginas vêm de frases de busca, não de sorteio; os números descrevem o que a busca "
     "encontrou, não o jornal inteiro.\n"
     "- **OCR**: o texto tem erros de leitura, e parte dos campos (como recompensas) se perde.\n"
-    "- **Rótulos do assistente**: as conferências feitas até agora foram rotuladas por um assistente, não pelo grupo.\n"
+    "- **Rótulos provisórios**: as conferências feitas até agora usaram um agente auxiliar de análise, não o grupo.\n"
     "- **1888 sem páginas**: o ano da Abolição não tem páginas lidas, então o último período termina antes dele.")

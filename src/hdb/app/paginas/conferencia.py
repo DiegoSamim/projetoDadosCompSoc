@@ -25,7 +25,7 @@ if not nome:
         "**Como funciona**\n"
         "- Você lê o texto original de cada anúncio e responde às perguntas, **sem ver o que o código extraiu** "
         "(conferência às cegas).\n"
-        "- Seus rótulos ficam na tabela `conferencias`, com o seu nome, e substituem os rótulos feitos pelo assistente de IA.\n"
+        "- Seus rótulos ficam na tabela `conferencias`, com o seu nome, e substituem os rótulos feitos com o agente auxiliar.\n"
         "- Depois de salvar, você pode ver o que o código achou naquele anúncio.\n"
         f"- Com {dados.MIN_ROTULADOS} anúncios rotulados, a aba Resultado mostra a precisão e a cobertura de cada campo.")
     st.stop()

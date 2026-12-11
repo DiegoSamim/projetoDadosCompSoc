@@ -25,7 +25,7 @@ Os anúncios são divididos em quatro períodos, delimitados pelos marcos legais
 A base tem 34.693 textos separados em 299 páginas lidas, cobrindo 61 dos 68 anos entre 1821 e 1888 (faltam 1823, 1833,
 1837, 1839, 1857, 1858 e 1888), e 2.564 anúncios de pessoas: aluguel 903, venda 640, fuga 540, ama de leite 240, aluguel
 duvidoso 198 e compra 43. O jornal de base é o *Jornal do Commercio*; entram também o *Diário do Rio de Janeiro* e o
-*Império do Brasil: Diario Fluminense*. (Números de `resumo_dados.md`, versões de campos `c7`, corpus `corp3`, tópicos `t5`.)
+*Império do Brasil: Diario Fluminense*. (Números gerados por `scripts/resumo_dados.py`, versões de campos `c7`, corpus `corp3`, tópicos `t5`.)
 
 Nos anúncios de fuga, a recompensa e a menção à nação de origem diminuem muito entre o primeiro e o último período. A
 mudança acontece na década de 1850; o ano exato é impreciso (cerca de 1853, com intervalo de 1851 a 1860). Já os temas
@@ -84,8 +84,7 @@ você capture páginas ou receba um banco do grupo.
 
 1. **Interface** (`hdb app`): painel do banco, laboratório de campos, busca de texto, tópicos, quadro de achados, e as
    páginas de Conferência e Captura. Não exige escrever código. Veja [docs/interface.md](docs/interface.md).
-2. **Linha de comando** (`hdb <comando>`): cada etapa do pipeline é um comando. Veja a tabela abaixo e
-   [docs/referencia_da_ferramenta.md](docs/referencia_da_ferramenta.md).
+2. **Linha de comando** (`hdb <comando>`): cada etapa do pipeline é um comando. Veja a tabela abaixo.
 3. **Cadernos e scripts**: os cadernos de análise ficam em `notebooks/` e são gerados por `scripts/notebooks/`;
    `scripts/rodar_tudo.py` refaz a análise e os cadernos. Para aprender a usar a biblioteca em Python, comece pelos
    [exemplos](exemplos/LEIA-ME.md), que rodam sem credenciais e sem rede.
@@ -189,9 +188,8 @@ Só Conferência e Captura gravam no banco; as demais só leem. Detalhes em [doc
 | `scripts/notebooks/` | geradores dos cadernos |
 | `notebooks/` | cadernos de análise gerados |
 | `exemplos/` | exemplos de uso, sem credenciais nem rede |
-| `docs/` | instalação, interface e a referência antiga da ferramenta |
+| `docs/` | guias de instalação e da interface |
 | `db/` | `schema.sql` (Postgres/Supabase); o esquema do SQLite está em `src/hdb/schema_sqlite.sql` |
-| `relatorios/` | relatórios metodológicos gerados por `hdb relatorio` |
 | `data/` | dados locais (banco SQLite, caches); ignorada pelo git |
 | `.env.example` | modelo do `.env` |
 | `DADOS.md`, `LICENSE`, `CITATION.cff` | sobre os dados, licença, como citar |
@@ -200,8 +198,8 @@ Só Conferência e Captura gravam no banco; as demais só leem. Detalhes em [doc
 
 **Qualidade da extração.** Em testes cegos, a cobertura de cada campo (parcela dos casos presentes que o código achou)
 subiu depois da correção: nação de 88% para 100%, idade de 68% para 86%, marcas no corpo de 48% para 79%, recompensa de
-72% para 77% e sexo de 91% para 94%. A precisão ficou entre 93% e 100%. **Esses rótulos foram feitos pelo assistente de
-IA do projeto, não por historiadores.** A página Conferência existe para o grupo refazê-los.
+72% para 77% e sexo de 91% para 94%. A precisão ficou entre 93% e 100%. **Esses rótulos foram feitos com apoio de um
+agente auxiliar de análise, não por historiadores.** A página Conferência existe para o grupo refazê-los.
 
 **Limites.**
 - A amostra vem de buscas por frases, não de um sorteio dos jornais: as proporções descrevem o que a busca encontrou.
@@ -226,27 +224,14 @@ pytest -q
 Sem instalar o pacote, use `PYTHONPATH=src .venv/bin/python -m pytest -q`. Os testes não precisam do `.env` nem de `data/` (um teste é pulado quando falta `data/consenso_topicos.json`). A
 integração contínua (`.github/workflows/testes.yml`) roda a mesma suíte a cada `push` e `pull_request`.
 
-## Documentação do projeto
-
-Documentos escritos durante o desenvolvimento; podem citar versões antigas (`c4`, `corp2`, `t2`...) e etapas já
-concluídas.
+## Documentação
 
 | Documento | O que contém |
 |---|---|
 | [docs/instalacao.md](docs/instalacao.md) | instalação por sistema, `.env`, `hdb init` e `hdb doctor`, bancos, problemas comuns |
 | [docs/interface.md](docs/interface.md) | a interface página por página, Conferência, Captura e o protocolo de arquivos |
-| [docs/referencia_da_ferramenta.md](docs/referencia_da_ferramenta.md) | o README antigo: referência detalhada de comandos e do fluxo de trabalho do grupo |
 | [exemplos/](exemplos/LEIA-ME.md) | um caderno e dois scripts de uso |
 | [DADOS.md](DADOS.md) | de onde vêm os dados, o que fica fora do git, licença e cuidados no uso |
-| [projeto.md](projeto.md) | objetivos e contexto do projeto |
-| [planejamento.md](planejamento.md) | objetivo, etapas e o que faltava fazer |
-| [plano_dados.md](plano_dados.md) | plano do trabalho com os dados: coleta, correções e categorização |
-| [termos_busca.md](termos_busca.md) | quais termos buscar e quantas páginas há para cada um, por acervo |
-| [guia_ferramenta.md](guia_ferramenta.md) | como a ferramenta funciona e como usá-la, passo a passo |
-| [linguagem_natural.md](linguagem_natural.md) | limpeza do texto e modelagem de tópicos, em linguagem simples |
-| [tutorial_captura.md](tutorial_captura.md) | tutorial curto para quem só vai ajudar a capturar páginas |
-| [contexto.md](contexto.md) | links e notas de reunião |
-| [resumo_dados.md](resumo_dados.md) | os números do corpus, gerados por `scripts/resumo_dados.py` |
 
 ## Créditos e licença
 

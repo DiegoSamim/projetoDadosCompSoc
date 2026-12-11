@@ -1,13 +1,14 @@
 """Amostra do grupo: poucas páginas, bem variadas (4 períodos legais x 5 tipos de anúncio).
 
 Cada linha de AMOSTRA é uma "célula": um termo num acervo, com quantas páginas listar e quantas capturar.
-O plano e o porquê de cada escolha estão em termos_busca.md (seção "O que vamos buscar").
+Cada célula usa uma frase exata (palavras soltas como "preto" aparecem em quase todas as páginas) e um acervo do
+Jornal do Commercio, para que a diferença entre períodos venha do tempo e não da troca de jornal.
 
     PYTHONPATH=src .venv/bin/python scripts/amostra.py situacao                # o que já foi feito, célula por célula
     PYTHONPATH=src .venv/bin/python scripts/amostra.py listar --pessoa 2       # sem CAPTCHA, roda sozinho
     PYTHONPATH=src .venv/bin/python scripts/amostra.py capturar --pessoa 2     # precisa de uma pessoa para o CAPTCHA
 
-`--pessoa 1|2|3` limita às células daquela pessoa (divisão em planejamento.md); sem ele, vale a amostra inteira.
+`--pessoa 1|2|3` limita às células daquela pessoa (cada uma ficou com um ou dois períodos); sem ele, vale a amostra inteira.
 `--extras` troca a amostra pela lista EXTRAS (dados a mais, para os períodos fracos). O `capturar` sem `--extras`
 nunca pega as páginas extras, então quem só captura a amostra não é atrapalhado.
 `--complemento` usa a lista COMPLEMENTO: mais dados para quem tem tempo de sobra (variedade de termos, mulheres,
@@ -120,7 +121,7 @@ COBERTURA = [
     ("1871–1888",     "fuga",         "364568_07", "JC 1880s",   '"fugio a escrava"',      3),
 ]
 
-# quem fica com cada período (planejamento.md, "Quem faz o quê")
+# quem fica com cada período
 PESSOAS = {1: ["1871–1888"], 2: ["antes de 1831", "1831–1850"], 3: ["1850–1871"]}
 
 

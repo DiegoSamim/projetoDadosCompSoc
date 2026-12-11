@@ -28,3 +28,8 @@ data/*.sqlite
 *.egg-info/
 build/
 dist/
+
+# saídas geradas localmente (scripts/resumo_dados.py, hdb relatorio) e o relatório final da disciplina
+resumo_dados.md
+relatorios/
+docs/relatorio_final.pdf

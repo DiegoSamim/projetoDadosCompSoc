@@ -27,8 +27,8 @@ Nacional, e quem reutilizar as imagens deve consultá-las.
 - Os anúncios foram escritos por quem comprava, vendia, alugava ou procurava pessoas escravizadas. Eles
   trazem o ponto de vista de quem anunciava, e as descrições (cor, marcas, “qualidades”) são argumentos de venda
   ou de captura.
-- Os rótulos de conferência usados para medir a qualidade da extração foram feitos por um assistente de IA, e
-  não por historiadores; a conferência pelo grupo é um passo pendente.
+- Os rótulos de conferência usados para medir a qualidade da extração foram feitos com apoio de um agente auxiliar de
+  análise, e não por historiadores; a conferência pelo grupo é um passo pendente.
 - A amostra vem de buscas por frases, e não de um sorteio dos jornais. As proporções descrevem o que a busca
   encontrou.
 - Pedidos ao site da Biblioteca Nacional: respeitar as pausas da ferramenta, nunca tentar burlar o CAPTCHA (uma
